@@ -1,0 +1,6 @@
+{
+  "name": "凱薩密碼與字典實驗室",
+  "description": "專為國中生設計的互動式學習網站：透過一步步執行的流程圖、Python 字典對照、一對一碰撞實驗與摩斯密碼挑戰，直觀理解凱薩加解密與資料結構。",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
