@@ -2,7 +2,7 @@ import React from 'react';
 import { StepPhase } from '../data/cipherData';
 
 interface VariableWatchPanelProps {
-  mode: 'encrypt' | 'decrypt' | 'morse';
+  mode: 'encrypt' | 'decrypt' | 'morse' | 'morse-naive';
   inputValue: string;
   phase: StepPhase;
   currentToken: string | null;
@@ -23,12 +23,16 @@ export const VariableWatchPanel: React.FC<VariableWatchPanelProps> = ({
   accent = 'sky',
 }) => {
   const inputVar =
-    mode === 'decrypt' ? '密文' : mode === 'morse' ? '摩斯密文' : '明文';
+    mode === 'decrypt'
+      ? '密文'
+      : mode === 'morse' || mode === 'morse-naive'
+      ? '摩斯密文'
+      : '明文';
   const loopVar = mode === 'morse' ? '密碼' : '字元';
   const dictVar =
     mode === 'decrypt'
       ? '解密字典'
-      : mode === 'morse'
+      : mode === 'morse' || mode === 'morse-naive'
       ? '摩斯解密字典'
       : '加密字典';
 

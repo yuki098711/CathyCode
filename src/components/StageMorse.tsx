@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Volume2 } from 'lucide-react';
 import {
   buildMorseDecryptTrace,
+  buildMorseNaiveCharTrace,
   encodeToMorseTokens,
   findAmbiguousMorseDecodings,
   MORSE_DICT,
@@ -12,14 +13,14 @@ import { SyncedPythonSnippet } from './SyncedPythonSnippet';
 import { VariableWatchPanel } from './VariableWatchPanel';
 
 const MORSE_PRESETS = [
-  { label: 'ET (最經典陷阱)', word: 'ET' },
-  { label: 'IT (容易變 U)', word: 'IT' },
-  { label: 'CAT', word: 'CAT' },
-  { label: 'SOS', word: 'SOS' },
+  { label: 'CAT (變 TETEETT!)', word: 'CAT' },
+  { label: 'A (變 ET!)', word: 'A' },
+  { label: 'U (變 EET!)', word: 'U' },
+  { label: 'SOS (變 EEETTTEEE!)', word: 'SOS' },
 ];
 
 export const StageMorse: React.FC = () => {
-  const [plainInput, setPlainInput] = useState('ET');
+  const [plainInput, setPlainInput] = useState('CAT');
   const [useSpaceSeparator, setUseSpaceSeparator] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -48,10 +49,18 @@ export const StageMorse: React.FC = () => {
       .join('');
   }, [morseWithoutSpaces]);
 
-  const { tokens: decryptTokens, steps: decryptTrace } = useMemo(
+  const splitDecode = useMemo(
     () => buildMorseDecryptTrace(morseWithSpaces),
     [morseWithSpaces]
   );
+
+  const naiveDecode = useMemo(
+    () => buildMorseNaiveCharTrace(morseWithoutSpaces),
+    [morseWithoutSpaces]
+  );
+
+  const activeTokens = useSpaceSeparator ? splitDecode.tokens : naiveDecode.tokens;
+  const activeTrace = useSpaceSeparator ? splitDecode.steps : naiveDecode.steps;
 
   useEffect(() => {
     setStepIdx(0);
@@ -60,17 +69,17 @@ export const StageMorse: React.FC = () => {
 
   useEffect(() => {
     if (!isPlaying) return;
-    if (stepIdx >= decryptTrace.length - 1) {
+    if (stepIdx >= activeTrace.length - 1) {
       setIsPlaying(false);
       return;
     }
     const timer = window.setTimeout(() => {
-      setStepIdx((prev) => Math.min(prev + 1, decryptTrace.length - 1));
+      setStepIdx((prev) => Math.min(prev + 1, activeTrace.length - 1));
     }, speedMs);
     return () => window.clearTimeout(timer);
-  }, [isPlaying, stepIdx, decryptTrace.length, speedMs]);
+  }, [isPlaying, stepIdx, activeTrace.length, speedMs]);
 
-  const current = decryptTrace[Math.min(stepIdx, decryptTrace.length - 1)];
+  const current = activeTrace[Math.min(stepIdx, activeTrace.length - 1)];
 
   const handlePlayMorseAudio = async () => {
     if (isBeeping || !morseWithSpaces) return;
@@ -316,10 +325,14 @@ export const StageMorse: React.FC = () => {
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
-                改良版摩斯解密：一次看「一組」密碼（split 之後）
+                {useSpaceSeparator
+                  ? '改良版摩斯解密：一次看「一組」密碼（split 之後）'
+                  : '沿用凱薩做法：一次只看「一個符號」（未加空白）'}
               </h2>
               <span className="text-xs font-mono text-slate-500">
-                共 {decryptTokens.length} 組密碼
+                {useSpaceSeparator
+                  ? `共 ${activeTokens.length} 組密碼`
+                  : `共 ${activeTokens.length} 個字元`}
               </span>
             </div>
 
@@ -329,7 +342,7 @@ export const StageMorse: React.FC = () => {
                 if (isPlaying) {
                   setIsPlaying(false);
                 } else {
-                  if (stepIdx >= decryptTrace.length - 1) setStepIdx(0);
+                  if (stepIdx >= activeTrace.length - 1) setStepIdx(0);
                   setIsPlaying(true);
                 }
               }}
@@ -339,29 +352,31 @@ export const StageMorse: React.FC = () => {
               }}
               onStepForward={() => {
                 setIsPlaying(false);
-                setStepIdx((p) => Math.min(decryptTrace.length - 1, p + 1));
+                setStepIdx((p) => Math.min(activeTrace.length - 1, p + 1));
               }}
               onReset={() => {
                 setIsPlaying(false);
                 setStepIdx(0);
               }}
               canStepBack={stepIdx > 0}
-              canStepForward={stepIdx < decryptTrace.length - 1}
+              canStepForward={stepIdx < activeTrace.length - 1}
               currentStep={stepIdx}
-              totalSteps={decryptTrace.length}
+              totalSteps={activeTrace.length}
               speedMs={speedMs}
               onChangeSpeed={setSpeedMs}
-              accent="emerald"
+              accent={useSpaceSeparator ? 'emerald' : 'sky'}
             />
 
-            {/* Token Tape */}
+            {/* Token / Char Tape */}
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <div>
                 <div className="text-xs font-medium text-slate-500 mb-1.5">
-                  經過 split(" ") 切出來的 密碼串列（for 密碼 in 密碼串列:）
+                  {useSpaceSeparator
+                    ? '經過 split(" ") 切出來的 密碼串列（for 密碼 in 密碼串列:）'
+                    : '沒加空白的 摩斯密文（沿用 for 字元 in 摩斯密文:）'}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {decryptTokens.map((tok, idx) => {
+                  {activeTokens.map((tok, idx) => {
                     const isCurrent = current.pointerIndex === idx;
                     const isDone =
                       current.phase === 'output' ||
@@ -369,9 +384,13 @@ export const StageMorse: React.FC = () => {
                     return (
                       <div key={`${idx}-${tok}`} className="flex flex-col items-center gap-1">
                         <div
-                          className={`min-w-[56px] px-3 h-11 rounded-lg border flex items-center justify-center font-mono text-base font-bold transition-transform duration-150 ${
+                          className={`${
+                            useSpaceSeparator ? 'min-w-[56px] px-3' : 'w-11'
+                          } h-11 rounded-lg border flex items-center justify-center font-mono text-base font-bold transition-transform duration-150 ${
                             isCurrent
-                              ? 'bg-emerald-600 border-emerald-700 text-white -translate-y-1 shadow-sm'
+                              ? useSpaceSeparator
+                                ? 'bg-emerald-600 border-emerald-700 text-white -translate-y-1 shadow-sm'
+                                : 'bg-sky-600 border-sky-700 text-white -translate-y-1 shadow-sm'
                               : isDone
                               ? 'bg-slate-100 border-slate-200 text-slate-500'
                               : 'bg-white border-slate-300 text-slate-900'
@@ -381,10 +400,18 @@ export const StageMorse: React.FC = () => {
                         </div>
                         <span
                           className={`font-mono text-[10px] ${
-                            isCurrent ? 'text-emerald-700 font-bold' : 'text-slate-400'
+                            isCurrent
+                              ? useSpaceSeparator
+                                ? 'text-emerald-700 font-bold'
+                                : 'text-sky-700 font-bold'
+                              : 'text-slate-400'
                           }`}
                         >
-                          {isCurrent ? '▲ 密碼' : `[${idx}]`}
+                          {isCurrent
+                            ? useSpaceSeparator
+                              ? '▲ 密碼'
+                              : '▲ 字元'
+                            : `[${idx}]`}
                         </span>
                       </div>
                     );
@@ -413,9 +440,22 @@ export const StageMorse: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-lg bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-950">
+            <div
+              className={`rounded-lg border px-4 py-3 text-sm ${
+                !useSpaceSeparator && current.phase === 'output'
+                  ? 'bg-amber-50 border-amber-200 text-amber-950'
+                  : 'bg-sky-50 border-sky-200 text-sky-950'
+              }`}
+            >
               <span className="font-semibold mr-1.5">電腦現在在做：</span>
               <span>{current.explanation}</span>
+              {!useSpaceSeparator &&
+                current.phase === 'output' &&
+                current.resultSoFar !== plainInput.toUpperCase().replace(/\s+/g, '') && (
+                  <span className="block mt-1 font-semibold text-red-700">
+                    原本明文是 "{plainInput.toUpperCase()}"，沿用凱薩做法卻解成 "{current.resultSoFar}" —— 完全錯了！切換成「改良做法」試試看吧！
+                  </span>
+                )}
             </div>
           </div>
 
@@ -438,14 +478,16 @@ export const StageMorse: React.FC = () => {
                     key={letter}
                     className={`rounded-lg border py-1.5 px-1 text-center transition-colors ${
                       isActive
-                        ? 'bg-emerald-600 border-emerald-700 text-white'
+                        ? useSpaceSeparator
+                          ? 'bg-emerald-600 border-emerald-700 text-white'
+                          : 'bg-sky-600 border-sky-700 text-white'
                         : 'bg-slate-50 border-slate-200 text-slate-800'
                     }`}
                   >
                     <div className="font-mono text-xs font-bold">{letter}</div>
                     <div
                       className={`font-mono text-[11px] ${
-                        isActive ? 'text-emerald-100' : 'text-slate-500'
+                        isActive ? 'text-white/85' : 'text-slate-500'
                       }`}
                     >
                       {code}
@@ -460,21 +502,21 @@ export const StageMorse: React.FC = () => {
         {/* Right: Variable Watch & Synced Code (5 cols) */}
         <div className="lg:col-span-5 space-y-5">
           <VariableWatchPanel
-            mode="morse"
-            inputValue={morseWithSpaces}
+            mode={useSpaceSeparator ? 'morse' : 'morse-naive'}
+            inputValue={useSpaceSeparator ? morseWithSpaces : morseWithoutSpaces}
             phase={current.phase}
             currentToken={current.currentToken}
             foundInDict={current.foundInDict}
             lookupValue={current.lookupValue}
             resultSoFar={current.resultSoFar}
-            accent="emerald"
+            accent={useSpaceSeparator ? 'emerald' : 'sky'}
           />
 
           <SyncedPythonSnippet
             activeLine={current.codeLine}
-            mode="morse"
+            mode={useSpaceSeparator ? 'morse' : 'morse-naive'}
             dict={MORSE_REVERSE_DICT}
-            accent="emerald"
+            accent={useSpaceSeparator ? 'emerald' : 'sky'}
           />
         </div>
       </div>

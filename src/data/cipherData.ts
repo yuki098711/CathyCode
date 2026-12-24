@@ -361,6 +361,119 @@ export function buildMorseDecryptTrace(morseWithSpaces: string): {
   return { tokens, steps };
 }
 
+export function buildMorseNaiveCharTrace(morseWithoutSpaces: string): {
+  tokens: string[];
+  steps: TraceStep[];
+} {
+  const tokens = morseWithoutSpaces.split('');
+  const steps: TraceStep[] = [];
+  let result = '';
+
+  steps.push({
+    stepIndex: 0,
+    phase: 'input',
+    codeLine: 2,
+    pointerIndex: null,
+    currentToken: null,
+    lookupKey: null,
+    lookupValue: null,
+    foundInDict: null,
+    resultSoFar: '',
+    explanation: `讀取沒有空白分隔的 摩斯密文 = "${morseWithoutSpaces}"（沿用凱薩的逐字元寫法）。`,
+  });
+
+  steps.push({
+    stepIndex: steps.length,
+    phase: 'init',
+    codeLine: 3,
+    pointerIndex: null,
+    currentToken: null,
+    lookupKey: null,
+    lookupValue: null,
+    foundInDict: null,
+    resultSoFar: '',
+    explanation: '先建立空字串 結果 = ""，準備一個符號一個符號放進來。',
+  });
+
+  for (let i = 0; i < tokens.length; i++) {
+    const ch = tokens[i];
+    steps.push({
+      stepIndex: steps.length,
+      phase: 'loop_check',
+      codeLine: 4,
+      pointerIndex: i,
+      currentToken: ch,
+      lookupKey: null,
+      lookupValue: null,
+      foundInDict: null,
+      resultSoFar: result,
+      explanation: `for 迴圈來到第 ${i + 1} 個位置，只取出單一符號 字元 = '${ch}'（無法分辨幾個點劃才是一組！）。`,
+    });
+
+    const inDict = Object.prototype.hasOwnProperty.call(MORSE_REVERSE_DICT, ch);
+    steps.push({
+      stepIndex: steps.length,
+      phase: 'check_dict',
+      codeLine: 5,
+      pointerIndex: i,
+      currentToken: ch,
+      lookupKey: ch,
+      lookupValue: inDict ? MORSE_REVERSE_DICT[ch] : null,
+      foundInDict: inDict,
+      resultSoFar: result,
+      explanation: inDict
+        ? `檢查 '${ch}' in 摩斯解密字典：單看這 1 個符號，只能查到 '${MORSE_REVERSE_DICT[ch]}'。`
+        : `檢查 '${ch}' in 摩斯解密字典：不在字典裡。`,
+    });
+
+    if (inDict) {
+      const letter = MORSE_REVERSE_DICT[ch];
+      result += letter;
+      steps.push({
+        stepIndex: steps.length,
+        phase: 'lookup',
+        codeLine: 6,
+        pointerIndex: i,
+        currentToken: ch,
+        lookupKey: ch,
+        lookupValue: letter,
+        foundInDict: true,
+        resultSoFar: result,
+        explanation: `將 '${letter}' 接在 結果 後面 → "${result}"。`,
+      });
+    } else {
+      result += ch;
+      steps.push({
+        stepIndex: steps.length,
+        phase: 'keep',
+        codeLine: 8,
+        pointerIndex: i,
+        currentToken: ch,
+        lookupKey: ch,
+        lookupValue: ch,
+        foundInDict: false,
+        resultSoFar: result,
+        explanation: `保留原符號 '${ch}' 接在 結果 後面 → "${result}"。`,
+      });
+    }
+  }
+
+  steps.push({
+    stepIndex: steps.length,
+    phase: 'output',
+    codeLine: 9,
+    pointerIndex: null,
+    currentToken: null,
+    lookupKey: null,
+    lookupValue: null,
+    foundInDict: null,
+    resultSoFar: result,
+    explanation: `迴圈跑完了！沿用凱薩做法一次看一個字元，最終解出了 "${result}"。`,
+  });
+
+  return { tokens, steps };
+}
+
 export const COLAB_SNIPPETS: Record<
   'encrypt' | 'decrypt' | 'morse',
   { title: string; subtitle: string; code: string }

@@ -4,7 +4,7 @@ import { ALPHABET } from '../data/cipherData';
 
 interface SyncedPythonSnippetProps {
   activeLine: number;
-  mode: 'encrypt' | 'decrypt' | 'morse';
+  mode: 'encrypt' | 'decrypt' | 'morse' | 'morse-naive';
   dict: Record<string, string>;
   accent?: 'sky' | 'emerald';
 }
@@ -26,14 +26,19 @@ export const SyncedPythonSnippet: React.FC<SyncedPythonSnippetProps> = ({
   const dictName =
     mode === 'decrypt'
       ? '解密字典'
-      : mode === 'morse'
+      : mode === 'morse' || mode === 'morse-naive'
       ? '摩斯解密字典'
       : '加密字典';
 
-  const inputVar = mode === 'decrypt' ? '密文' : '明文';
+  const inputVar =
+    mode === 'decrypt'
+      ? '密文'
+      : mode === 'morse-naive'
+      ? '摩斯密文'
+      : '明文';
 
   const dictDeclarationText =
-    mode === 'morse'
+    mode === 'morse' || mode === 'morse-naive'
       ? `摩斯解密字典 = ${formatDictLiteral(dict)}`
       : `加密字典 = ${formatDictLiteral(dict, ALPHABET)}`;
 
@@ -48,6 +53,18 @@ export const SyncedPythonSnippet: React.FC<SyncedPythonSnippetProps> = ({
           { line: 6, text: `        結果 = 結果 + ${dictName}[密碼]` },
           { line: 7, text: '    else:' },
           { line: 8, text: '        結果 = 結果 + (" " if 密碼 == "/" else "?")' },
+          { line: 9, text: 'print(結果)' },
+        ]
+      : mode === 'morse-naive'
+      ? [
+          { line: 1, text: dictDeclarationText, wrap: true },
+          { line: 2, text: '摩斯密文 = input("請輸入摩斯密碼：")' },
+          { line: 3, text: '結果 = ""' },
+          { line: 4, text: 'for 字元 in 摩斯密文:' },
+          { line: 5, text: `    if 字元 in ${dictName}:` },
+          { line: 6, text: `        結果 = 結果 + ${dictName}[字元]` },
+          { line: 7, text: '    else:' },
+          { line: 8, text: '        結果 = 結果 + 字元' },
           { line: 9, text: 'print(結果)' },
         ]
       : [
